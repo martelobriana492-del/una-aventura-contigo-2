@@ -1,26 +1,41 @@
- 
+  
 <!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nuestro pequeño universo 🖤</title>
+
 <style>
 *{box-sizing:border-box}
 body{
- margin:0;min-height:100vh;padding:18px;
- display:flex;align-items:center;justify-content:center;
+ margin:0;min-height:100vh;padding:20px;
+ display:flex;justify-content:center;align-items:center;
  font-family:Arial,sans-serif;color:white;text-align:center;
- background:radial-gradient(circle at top,#203b66,#080b16 75%);
+ background:radial-gradient(circle at top,#203b66,#080b16 80%);
+ overflow-x:hidden;
+}
+.star{
+ position:fixed;color:#dceaff;
+ animation:brillo 2s infinite alternate;
+ pointer-events:none;
+}
+@keyframes brillo{
+ from{opacity:.2;transform:scale(.8)}
+ to{opacity:1;transform:scale(1.2)}
 }
 .card{
- width:100%;max-width:450px;padding:25px 19px;
- background:#101a2c;border:1px solid #50698d;
- border-radius:22px;box-shadow:0 0 30px #172c4d;
+ position:relative;width:100%;max-width:460px;
+ padding:25px 20px;background:#101a2c;
+ border:1px solid #617da5;border-radius:23px;
+ box-shadow:0 0 35px #172c4d;
 }
-h1{color:#d9e7ff;font-size:26px}
-h2{color:#d9e7ff}
-.heart{font-size:48px}
+.heart{font-size:48px;animation:pulso 2s infinite}
+@keyframes pulso{
+ 50%{transform:scale(1.12)}
+}
+h1{color:#e0eaff;font-size:27px}
+h2{color:#d5e5ff}
 p{color:#c3d3eb;line-height:1.5}
 input{
  width:100%;padding:14px;margin:8px 0;
@@ -29,33 +44,43 @@ input{
 }
 button{
  width:100%;padding:14px;margin:7px 0;
- border:0;border-radius:10px;background:#315782;
+ border:0;border-radius:11px;background:#315782;
  color:white;font-size:16px;font-weight:bold;
 }
 button:disabled{opacity:.4}
 .secondary{background:#202d42}
 .hidden{display:none!important}
-#mensaje{min-height:35px;color:#d9e7ff}
-.code{font-size:29px;letter-spacing:6px;color:white}
-.mission{
+.code{font-size:30px;letter-spacing:6px}
+.panel{
  padding:18px;background:#172740;
  border:1px solid #617da5;border-radius:15px;
  margin:15px 0;
 }
-.answer{
- background:#0b1423;padding:12px;margin:8px 0;
- border-radius:10px;text-align:left;
- overflow-wrap:anywhere;
+.small{font-size:13px;color:#a9bedb}
+.stats{
+ display:flex;justify-content:space-around;
+ gap:8px;margin:15px 0;
 }
-.small{font-size:13px;color:#9eb6d7}
+.stat{
+ flex:1;padding:12px 5px;
+ background:#0b1423;border-radius:12px;
+}
+.stat strong{display:block;font-size:22px;color:#e0eaff}
+.medals{font-size:27px;letter-spacing:5px}
 </style>
 </head>
+
 <body>
+
+<div class="star" style="top:10%;left:12%">✦</div>
+<div class="star" style="top:24%;right:10%">✧</div>
+<div class="star" style="top:75%;left:8%">✦</div>
+<div class="star" style="top:85%;right:12%">✧</div>
 
 <div class="card">
  <div class="heart">🖤</div>
  <h1>Nuestro pequeño universo</h1>
- <p>Una aventura para Bry y Bladi.</p>
+ <p>Dos corazones, una misma aventura.</p>
 
  <section id="login">
   <input id="email" type="email" placeholder="Tu correo electrónico">
@@ -65,18 +90,32 @@ button:disabled{opacity:.4}
  </section>
 
  <section id="menu" class="hidden">
-  <h2>Bienvenidos al universo</h2>
-  <p id="bienvenida"></p>
-  <button id="crear">Crear una aventura</button>
+  <h2>Bienvenidos, Bry y Bladi</h2>
+  <p>El universo los estaba esperando.</p>
+  <button id="crear">Crear una aventura ✨</button>
   <input id="codigo" maxlength="6" placeholder="Código de la sala">
   <button id="unirse">Unirme a una aventura</button>
   <button id="salir" class="secondary">Cerrar sesión</button>
  </section>
 
  <section id="sala" class="hidden">
-  <p>Código de vuestra aventura</p>
+  <p>Vuestro código</p>
   <div class="code" id="mostrarCodigo"></div>
-  <p id="estado">Conectando...</p>
+
+  <p id="estado">Esperando al otro jugador...</p>
+
+  <div class="stats">
+   <div class="stat">
+    <strong id="puntos">0</strong>
+    <span class="small">Puntos</span>
+   </div>
+   <div class="stat">
+    <strong id="nivel">0/3</strong>
+    <span class="small">Niveles</span>
+   </div>
+  </div>
+
+  <div class="medals" id="medallas">🔒 🔒 🔒</div>
   <div id="gameContent"></div>
   <button id="volver" class="secondary">Volver al menú</button>
  </section>
@@ -111,28 +150,28 @@ const firebaseConfig={
 const app=initializeApp(firebaseConfig);
 const auth=getAuth(app);
 const db=getFirestore(app);
-
 const $=id=>document.getElementById(id);
 
 let usuario=null;
 let salaActual=null;
-let detenerEscucha=null;
 let datosSala=null;
+let detenerEscucha=null;
+let avanzando=false;
 
 const misiones=[
  {
-  titulo:"Nivel 1: El comienzo",
-  historia:"Un portal misterioso apareció en vuestro universo. Para abrirlo, ambos deben responder:",
+  titulo:"🌌 Nivel 1: El comienzo",
+  historia:"Un portal misterioso apareció en vuestro universo.",
   pregunta:"¿Qué fue lo primero que pensaste cuando empezaron a conocerse?"
  },
  {
-  titulo:"Nivel 2: Los recuerdos",
-  historia:"El portal se ha abierto. Ahora deben encontrar una estrella perdida.",
-  pregunta:"¿Cuál es uno de los momentos más bonitos que recuerdan juntos?"
+  titulo:"⭐ Nivel 2: Los recuerdos",
+  historia:"Una estrella perdida guarda uno de vuestros recuerdos.",
+  pregunta:"¿Cuál es uno de los momentos más bonitos que han vivido juntos?"
  },
  {
-  titulo:"Nivel 3: La conexión",
-  historia:"Ya casi llegan al final. Esta misión necesita dos respuestas.",
+  titulo:"💫 Nivel 3: El futuro",
+  historia:"El último portal está a punto de abrirse.",
   pregunta:"¿Qué aventura les gustaría vivir juntos algún día?"
  }
 ];
@@ -160,12 +199,12 @@ $("register").onclick=async()=>{
   const email=$("email").value.trim();
   const password=$("password").value;
   if(!email||password.length<6){
-   mensaje("Escribe un correo y una contraseña de mínimo 6 caracteres.");
+   mensaje("Escribe tu correo y una contraseña de mínimo 6 caracteres.");
    return;
   }
   await createUserWithEmailAndPassword(auth,email,password);
   mensaje("¡Cuenta creada!");
- }catch(e){mensaje("Error al crear cuenta: "+e.message);}
+ }catch(e){mensaje("Error: "+e.message);}
 };
 
 $("signin").onclick=async()=>{
@@ -180,29 +219,38 @@ $("signin").onclick=async()=>{
 onAuthStateChanged(auth,user=>{
  usuario=user;
  if(user){
-  $("bienvenida").textContent="Sesión iniciada correctamente.";
+  $("bienvenida")?.remove();
   mostrar("menu");
  }else{
   if(detenerEscucha)detenerEscucha();
+  detenerEscucha=null;
   salaActual=null;
+  datosSala=null;
   mostrar("login");
  }
 });
 
 $("crear").onclick=async()=>{
  try{
-  mensaje("Creando aventura...");
+  mensaje("Creando vuestro universo...");
   const codigo=nuevoCodigo();
+
   await setDoc(doc(db,"salas",codigo),{
    code:codigo,
    hostUid:usuario.uid,
    guestUid:null,
    status:"waiting",
-   game:{level:0,answers:{},completed:false},
+   game:{
+    level:0,
+    answers:{},
+    points:0,
+    completed:false
+   },
    createdAt:serverTimestamp()
   });
+
   abrirSala(codigo);
- }catch(e){mensaje("Error al crear sala: "+e.message);}
+ }catch(e){mensaje("Error al crear: "+e.message);}
 };
 
 $("unirse").onclick=async()=>{
@@ -274,25 +322,55 @@ function dibujarJuego(){
  if(!datosSala)return;
 
  if(!datosSala.guestUid){
-  $("estado").textContent="Esperando a Bladi...";
-  $("gameContent").textContent=
-   "Comparte el código para que el segundo jugador pueda entrar.";
+  $("estado").textContent="Esperando al segundo jugador...";
+  $("gameContent").textContent="Comparte el código con tu compañero. 🖤";
   return;
  }
 
- $("estado").textContent="¡Bry y Bladi están conectados! 🖤";
+ $("estado").textContent="¡Bry y Bladi están juntos en el universo!";
 
  const game=datosSala.game||{
-  level:0,answers:{},completed:false
+  level:0,answers:{},points:0,completed:false
  };
+
+ $("puntos").textContent=game.points||0;
+ $("nivel").textContent=Math.min(game.level,3)+"/3";
+
+ const medallas=[
+  game.level>=1?"🥇":"🔒",
+  game.level>=2?"🥈":"🔒",
+  game.level>=3?"🏆":"🔒"
+ ];
+ $("medallas").textContent=medallas.join(" ");
 
  const contenido=$("gameContent");
  contenido.innerHTML="";
 
- if(game.completed||game.level>=misiones.length){
+ if(game.completed||game.level>=3){
   const final=document.createElement("div");
-  final.className="mission";
-  final.innerHTML="<h2>¡Lo lograron! 🌌</h2><p>Han completado juntos los tres niveles de su pequeño universo.</p><div class='heart'>🖤</div><p>Gracias por jugar esta aventura.</p>";
+  final.className="panel";
+
+  const h=document.createElement("h2");
+  h.textContent="¡Lo lograron! 🏆";
+  final.appendChild(h);
+
+  const p=document.createElement("p");
+  p.textContent="Bry y Bladi han completado juntos los tres niveles de su pequeño universo.";
+  final.appendChild(p);
+
+  const heart=document.createElement("div");
+  heart.className="heart";
+  heart.textContent="🖤";
+  final.appendChild(heart);
+
+  const letter=document.createElement("p");
+  letter.textContent="Hay millones de estrellas en el universo, pero esta aventura siempre tendrá dos protagonistas: Bry y Bladi. Gracias por construir este pequeño universo juntos.";
+  final.appendChild(letter);
+
+  const reward=document.createElement("h2");
+  reward.textContent="✨ Recompensa desbloqueada ✨";
+  final.appendChild(reward);
+
   contenido.appendChild(final);
   return;
  }
@@ -304,7 +382,7 @@ function dibujarJuego(){
  const miRespuesta=respuestas[usuario.uid];
 
  const caja=document.createElement("div");
- caja.className="mission";
+ caja.className="panel";
 
  const titulo=document.createElement("h2");
  titulo.textContent=m.titulo;
@@ -318,13 +396,6 @@ function dibujarJuego(){
  pregunta.textContent=m.pregunta;
  caja.appendChild(pregunta);
 
- const estado=document.createElement("p");
- estado.className="small";
- estado.textContent=miRespuesta?
-  "Tu respuesta ya fue enviada. 🖤":
-  "Escribe tu respuesta para completar la misión.";
- caja.appendChild(estado);
-
  if(!miRespuesta){
   const campo=document.createElement("input");
   campo.id="respuesta";
@@ -332,71 +403,77 @@ function dibujarJuego(){
   caja.appendChild(campo);
 
   const enviar=document.createElement("button");
-  enviar.textContent="Enviar mi respuesta";
-  enviar.onclick=()=>enviarRespuesta();
+  enviar.textContent="Enviar mi respuesta 💙";
+  enviar.onclick=enviarRespuesta;
   caja.appendChild(enviar);
  }else{
-  const tuRespuesta=document.createElement("div");
-  tuRespuesta.className="answer";
-  tuRespuesta.textContent="Tu respuesta: "+miRespuesta;
-  caja.appendChild(tuRespuesta);
+  const aviso=document.createElement("p");
+  aviso.textContent="Tu respuesta ya fue enviada. 🖤";
+  caja.appendChild(aviso);
  }
 
- function mostrarRespuesta(nombre,uid){
-  const div=document.createElement("div");
-  div.className="answer";
-  div.textContent=respuestas[uid]?
-   nombre+": "+respuestas[uid]:
-   nombre+": esperando respuesta...";
-  caja.appendChild(div);
- }
+ mostrarRespuesta(caja,"Bry",host,respuestas);
+ mostrarRespuesta(caja,"Bladi",guest,respuestas);
 
- mostrarRespuesta("Bry",host);
- mostrarRespuesta("Bladi",guest);
-
- const ambosRespondieron=Boolean(respuestas[host]&&respuestas[guest]);
+ const ambos=Boolean(respuestas[host]&&respuestas[guest]);
 
  const avanzar=document.createElement("button");
  avanzar.textContent=game.level===2?
-  "Completar aventura":
-  "Continuar al siguiente nivel";
- avanzar.disabled=!ambosRespondieron;
+  "Desbloquear recompensa 🏆":
+  "Desbloquear siguiente nivel ⭐";
+ avanzar.disabled=!ambos||usuario.uid!==host||avanzando;
  avanzar.onclick=()=>avanzarNivel(game.level);
  caja.appendChild(avanzar);
 
  const ayuda=document.createElement("p");
  ayuda.className="small";
- ayuda.textContent=ambosRespondieron?
-  "¡Los dos respondieron! Ya pueden continuar.":
-  "Los dos deben responder para desbloquear el siguiente nivel.";
+ ayuda.textContent=ambos?
+  "¡Ambos respondieron! Bry puede desbloquear el siguiente nivel.":
+  "Los dos deben responder para continuar.";
  caja.appendChild(ayuda);
 
  contenido.appendChild(caja);
 }
 
-async function enviarRespuesta(){
- const campo=$("respuesta");
- const respuesta=campo?.value.trim();
+function mostrarRespuesta(caja,nombre,uid,respuestas){
+ const div=document.createElement("div");
+ div.className="panel";
 
+ const titulo=document.createElement("strong");
+ titulo.textContent=nombre;
+ div.appendChild(titulo);
+
+ const texto=document.createElement("p");
+ texto.textContent=respuestas[uid]||"Esperando respuesta...";
+ div.appendChild(texto);
+
+ caja.appendChild(div);
+}
+
+async function enviarRespuesta(){
+ const respuesta=$("respuesta")?.value.trim();
  if(!respuesta){
   mensaje("Escribe tu respuesta primero.");
   return;
  }
 
  try{
-  const ref=doc(db,"salas",salaActual);
-  await updateDoc(ref,{
+  await updateDoc(doc(db,"salas",salaActual),{
    [`game.answers.${usuario.uid}`]:respuesta,
    updatedAt:serverTimestamp()
   });
-  mensaje("¡Respuesta enviada!");
+  mensaje("¡Respuesta enviada! 🖤");
  }catch(e){mensaje("No se pudo enviar: "+e.message);}
 }
 
 async function avanzarNivel(nivelActual){
+ if(avanzando)return;
+ avanzando=true;
+
  try{
-  if(!datosSala)return;
-  const respuestas=datosSala.game?.answers||{};
+  const game=datosSala.game;
+  const respuestas=game.answers||{};
+
   if(!respuestas[datosSala.hostUid]||
      !respuestas[datosSala.guestUid]){
    mensaje("Ambos deben responder primero.");
@@ -404,14 +481,21 @@ async function avanzarNivel(nivelActual){
   }
 
   const siguiente=nivelActual+1;
+
   await updateDoc(doc(db,"salas",salaActual),{
    "game.level":siguiente,
    "game.answers":{},
+   "game.points":(game.points||0)+100,
    "game.completed":siguiente>=misiones.length,
    updatedAt:serverTimestamp()
   });
-  mensaje("¡Misión completada!");
- }catch(e){mensaje("No se pudo avanzar: "+e.message);}
+
+  mensaje("¡Han ganado 100 puntos juntos! ⭐");
+ }catch(e){
+  mensaje("No se pudo avanzar: "+e.message);
+ }finally{
+  avanzando=false;
+ }
 }
 
 $("volver").onclick=()=>{
