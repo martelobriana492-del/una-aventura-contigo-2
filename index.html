@@ -1,0 +1,271 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Una Aventura Contigo 🖤</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;min-height:100vh;padding:20px;
+ display:flex;align-items:center;justify-content:center;
+ font-family:Arial,sans-serif;color:white;text-align:center;
+ background:radial-gradient(circle at top,#203b66,#080b16 75%);
+}
+.card{
+ width:100%;max-width:430px;padding:28px 20px;
+ background:#101a2c;border:1px solid #50698d;
+ border-radius:22px;box-shadow:0 0 30px #172c4d;
+}
+h1{color:#d9e7ff;font-size:27px}
+.heart{font-size:55px;margin:15px}
+p{color:#c3d3eb;line-height:1.5}
+input{
+ width:100%;padding:14px;margin:8px 0;
+ border-radius:10px;border:1px solid #617da5;
+ background:#080f1d;color:white;font-size:16px;
+}
+button{
+ width:100%;padding:14px;margin:7px 0;
+ border:0;border-radius:10px;background:#315782;
+ color:white;font-size:16px;font-weight:bold;
+}
+button:active{transform:scale(.98)}
+.secondary{background:#202d42}
+.hidden{display:none}
+#mensaje{min-height:45px;color:#d9e7ff}
+.code{font-size:30px;letter-spacing:6px;color:#fff}
+</style>
+</head>
+<body>
+
+<div class="card">
+ <div class="heart">🖤</div>
+ <h1>Una Aventura Contigo</h1>
+ <p>Dos corazones, un mismo universo.</p>
+
+ <section id="login">
+  <input id="email" type="email" placeholder="Tu correo electrónico">
+  <input id="password" type="password" placeholder="Tu contraseña">
+  <button id="register">Crear cuenta</button>
+  <button id="signin" class="secondary">Iniciar sesión</button>
+ </section>
+
+ <section id="menu" class="hidden">
+  <p id="bienvenida"></p>
+  <button id="crear">Crear una aventura</button>
+  <input id="codigo" maxlength="6" placeholder="Código de la sala">
+  <button id="unirse">Unirme a una aventura</button>
+  <button id="salir" class="secondary">Cerrar sesión</button>
+ </section>
+
+ <section id="sala" class="hidden">
+  <p>El código de vuestra aventura es:</p>
+  <div class="code" id="mostrarCodigo"></div>
+  <p id="estado">Esperando al otro jugador...</p>
+  <p id="jugadores"></p>
+  <button id="volver" class="secondary">Volver al menú</button>
+ </section>
+
+ <p id="mensaje"></p>
+</div>
+
+<script type="module">
+import { initializeApp }
+ from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
+
+import {
+ getAuth, createUserWithEmailAndPassword,
+ signInWithEmailAndPassword, onAuthStateChanged,
+ signOut
+} from "https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js";
+
+import {
+ getFirestore, doc, setDoc, getDoc, updateDoc,
+ onSnapshot, serverTimestamp
+} from "https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js";
+
+const firebaseConfig = {
+ apiKey: "AIzaSyD8pViEg8U-KPH8KtSlLgJkn8uJAlSr0QA",
+ authDomain: "una-aventura-juntos.firebaseapp.com",
+ projectId: "una-aventura-juntos",
+ storageBucket: "una-aventura-juntos.firebasestorage.app",
+ messagingSenderId: "519592346011",
+ appId: "1:519592346011:web:01b1cf4b317fdc9a8da13e",
+ measurementId: "G-BK16Y708PE"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+const $ = id => document.getElementById(id);
+let usuario = null;
+let salaActual = null;
+let detenerEscucha = null;
+
+function mensaje(texto){
+ $("mensaje").textContent = texto;
+}
+
+function mostrar(seccion){
+ ["login","menu","sala"].forEach(id =>
+  $(id).classList.toggle("hidden",id !== seccion)
+ );
+}
+
+function codigoNuevo(){
+ const letras = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+ let codigo = "";
+ for(let i=0;i<6;i++){
+  codigo += letras[Math.floor(Math.random()*letras.length)];
+ }
+ return codigo;
+}
+
+$("register").onclick = async () => {
+ try{
+  const email = $("email").value.trim();
+  const password = $("password").value;
+  if(!email || password.length < 6){
+   mensaje("Escribe tu correo y una contraseña de al menos 6 caracteres.");
+   return;
+  }
+  await createUserWithEmailAndPassword(auth,email,password);
+  mensaje("¡Cuenta creada!");
+ }catch(e){mensaje("No se pudo crear la cuenta: "+e.message);}
+};
+
+$("signin").onclick = async () => {
+ try{
+  await signInWithEmailAndPassword(
+   auth,$("email").value.trim(),$("password").value
+  );
+  mensaje("¡Bienvenido!");
+ }catch(e){mensaje("No se pudo iniciar sesión. Revisa tus datos.");}
+};
+
+onAuthStateChanged(auth, user => {
+ usuario = user;
+ if(user){
+  $("bienvenida").textContent = "Sesión iniciada: "+user.email;
+  mostrar("menu");
+ }else{
+  if(detenerEscucha) detenerEscucha();
+  salaActual = null;
+  mostrar("login");
+ }
+});
+
+$("crear").onclick = async () => {
+ try{
+  mensaje("Creando vuestra sala...");
+  const codigo = codigoNuevo();
+  const referencia = doc(db,"salas",codigo);
+
+  await setDoc(referencia,{
+   code:codigo,
+   hostUid:usuario.uid,
+   guestUid:null,
+   status:"waiting",
+   createdAt:serverTimestamp()
+  });
+
+  abrirSala(codigo);
+  mensaje("¡Sala creada! Comparte el código con tu compañero.");
+ }catch(e){mensaje("No se pudo crear la sala: "+e.message);}
+};
+
+$("unirse").onclick = async () => {
+ try{
+  const codigo = $("codigo").value.trim().toUpperCase();
+  if(codigo.length !== 6){
+   mensaje("Escribe un código válido de 6 caracteres.");
+   return;
+  }
+
+  const referencia = doc(db,"salas",codigo);
+  const resultado = await getDoc(referencia);
+
+  if(!resultado.exists()){
+   mensaje("No encontramos esa sala.");
+   return;
+  }
+
+  const datos = resultado.data();
+
+  if(datos.hostUid === usuario.uid){
+   mensaje("Tú creaste esta sala. Comparte el código con el otro jugador.");
+   return;
+  }
+
+  if(datos.guestUid && datos.guestUid !== usuario.uid){
+   mensaje("Esta sala ya tiene dos jugadores.");
+   return;
+  }
+
+  if(datos.status !== "waiting" && datos.guestUid !== usuario.uid){
+   mensaje("Esta sala ya no está disponible.");
+   return;
+  }
+
+  if(!datos.guestUid){
+   await updateDoc(referencia,{
+    guestUid:usuario.uid,
+    status:"ready"
+   });
+  }
+
+  abrirSala(codigo);
+  mensaje("¡Te uniste a la aventura!");
+ }catch(e){mensaje("No se pudo entrar: "+e.message);}
+};
+
+function abrirSala(codigo){
+ if(detenerEscucha) detenerEscucha();
+
+ salaActual = codigo;
+ $("mostrarCodigo").textContent = codigo;
+ mostrar("sala");
+
+ detenerEscucha = onSnapshot(
+  doc(db,"salas",codigo),
+  resultado => {
+   if(!resultado.exists()){
+    mensaje("La sala ya no existe.");
+    return;
+   }
+
+   const datos = resultado.data();
+   if(datos.guestUid){
+    $("estado").textContent = "¡Los dos están conectados! 🖤";
+    $("jugadores").textContent = "La aventura está lista para comenzar.";
+   }else{
+    $("estado").textContent = "Esperando al segundo jugador...";
+    $("jugadores").textContent = "Comparte el código para que pueda entrar.";
+   }
+  },
+  error => mensaje("Error de conexión: "+error.message)
+ );
+}
+
+$("volver").onclick = () => {
+ if(detenerEscucha) detenerEscucha();
+ detenerEscucha = null;
+ salaActual = null;
+ mostrar("menu");
+ mensaje("");
+};
+
+$("salir").onclick = async () => {
+ try{
+  if(detenerEscucha) detenerEscucha();
+  detenerEscucha = null;
+  await signOut(auth);
+  mensaje("Sesión cerrada.");
+ }catch(e){mensaje("No se pudo cerrar sesión.");}
+};
+</script>
+</body>
+</html>
