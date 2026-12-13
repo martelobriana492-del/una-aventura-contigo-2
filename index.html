@@ -1,25 +1,26 @@
-
+ 
 <!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Una Aventura Contigo 🖤</title>
+<title>Nuestro pequeño universo 🖤</title>
 <style>
 *{box-sizing:border-box}
 body{
- margin:0;min-height:100vh;padding:20px;
+ margin:0;min-height:100vh;padding:18px;
  display:flex;align-items:center;justify-content:center;
  font-family:Arial,sans-serif;color:white;text-align:center;
  background:radial-gradient(circle at top,#203b66,#080b16 75%);
 }
 .card{
- width:100%;max-width:430px;padding:28px 20px;
+ width:100%;max-width:450px;padding:25px 19px;
  background:#101a2c;border:1px solid #50698d;
  border-radius:22px;box-shadow:0 0 30px #172c4d;
 }
-h1{color:#d9e7ff;font-size:27px}
-.heart{font-size:55px;margin:15px}
+h1{color:#d9e7ff;font-size:26px}
+h2{color:#d9e7ff}
+.heart{font-size:48px}
 p{color:#c3d3eb;line-height:1.5}
 input{
  width:100%;padding:14px;margin:8px 0;
@@ -31,19 +32,30 @@ button{
  border:0;border-radius:10px;background:#315782;
  color:white;font-size:16px;font-weight:bold;
 }
-button:active{transform:scale(.98)}
+button:disabled{opacity:.4}
 .secondary{background:#202d42}
-.hidden{display:none}
-#mensaje{min-height:45px;color:#d9e7ff}
-.code{font-size:30px;letter-spacing:6px;color:#fff}
+.hidden{display:none!important}
+#mensaje{min-height:35px;color:#d9e7ff}
+.code{font-size:29px;letter-spacing:6px;color:white}
+.mission{
+ padding:18px;background:#172740;
+ border:1px solid #617da5;border-radius:15px;
+ margin:15px 0;
+}
+.answer{
+ background:#0b1423;padding:12px;margin:8px 0;
+ border-radius:10px;text-align:left;
+ overflow-wrap:anywhere;
+}
+.small{font-size:13px;color:#9eb6d7}
 </style>
 </head>
 <body>
 
 <div class="card">
  <div class="heart">🖤</div>
- <h1>Una Aventura Contigo</h1>
- <p>Dos corazones, un mismo universo.</p>
+ <h1>Nuestro pequeño universo</h1>
+ <p>Una aventura para Bry y Bladi.</p>
 
  <section id="login">
   <input id="email" type="email" placeholder="Tu correo electrónico">
@@ -53,6 +65,7 @@ button:active{transform:scale(.98)}
  </section>
 
  <section id="menu" class="hidden">
+  <h2>Bienvenidos al universo</h2>
   <p id="bienvenida"></p>
   <button id="crear">Crear una aventura</button>
   <input id="codigo" maxlength="6" placeholder="Código de la sala">
@@ -61,10 +74,10 @@ button:active{transform:scale(.98)}
  </section>
 
  <section id="sala" class="hidden">
-  <p>El código de vuestra aventura es:</p>
+  <p>Código de vuestra aventura</p>
   <div class="code" id="mostrarCodigo"></div>
-  <p id="estado">Esperando al otro jugador...</p>
-  <p id="jugadores"></p>
+  <p id="estado">Conectando...</p>
+  <div id="gameContent"></div>
   <button id="volver" class="secondary">Volver al menú</button>
  </section>
 
@@ -72,72 +85,90 @@ button:active{transform:scale(.98)}
 </div>
 
 <script type="module">
-import { initializeApp }
+import {initializeApp}
  from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
 
 import {
- getAuth, createUserWithEmailAndPassword,
- signInWithEmailAndPassword, onAuthStateChanged,
- signOut
+ getAuth,createUserWithEmailAndPassword,
+ signInWithEmailAndPassword,onAuthStateChanged,signOut
 } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js";
 
 import {
- getFirestore, doc, setDoc, getDoc, updateDoc,
- onSnapshot, serverTimestamp
+ getFirestore,doc,setDoc,getDoc,updateDoc,
+ onSnapshot,serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js";
 
-const firebaseConfig = {
- apiKey: "AIzaSyD8pViEg8U-KPH8KtSlLgJkn8uJAlSr0QA",
- authDomain: "una-aventura-juntos.firebaseapp.com",
- projectId: "una-aventura-juntos",
- storageBucket: "una-aventura-juntos.firebasestorage.app",
- messagingSenderId: "519592346011",
- appId: "1:519592346011:web:01b1cf4b317fdc9a8da13e",
- measurementId: "G-BK16Y708PE"
+const firebaseConfig={
+ apiKey:"AIzaSyD8pViEg8U-KPH8KtSlLgJkn8uJAlSr0QA",
+ authDomain:"una-aventura-juntos.firebaseapp.com",
+ projectId:"una-aventura-juntos",
+ storageBucket:"una-aventura-juntos.firebasestorage.app",
+ messagingSenderId:"519592346011",
+ appId:"1:519592346011:web:01b1cf4b317fdc9a8da13e",
+ measurementId:"G-BK16Y708PE"
 };
 
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getFirestore(app);
+const app=initializeApp(firebaseConfig);
+const auth=getAuth(app);
+const db=getFirestore(app);
 
-const $ = id => document.getElementById(id);
-let usuario = null;
-let salaActual = null;
-let detenerEscucha = null;
+const $=id=>document.getElementById(id);
 
-function mensaje(texto){
- $("mensaje").textContent = texto;
+let usuario=null;
+let salaActual=null;
+let detenerEscucha=null;
+let datosSala=null;
+
+const misiones=[
+ {
+  titulo:"Nivel 1: El comienzo",
+  historia:"Un portal misterioso apareció en vuestro universo. Para abrirlo, ambos deben responder:",
+  pregunta:"¿Qué fue lo primero que pensaste cuando empezaron a conocerse?"
+ },
+ {
+  titulo:"Nivel 2: Los recuerdos",
+  historia:"El portal se ha abierto. Ahora deben encontrar una estrella perdida.",
+  pregunta:"¿Cuál es uno de los momentos más bonitos que recuerdan juntos?"
+ },
+ {
+  titulo:"Nivel 3: La conexión",
+  historia:"Ya casi llegan al final. Esta misión necesita dos respuestas.",
+  pregunta:"¿Qué aventura les gustaría vivir juntos algún día?"
+ }
+];
+
+function mensaje(t){
+ $("mensaje").textContent=t;
 }
 
-function mostrar(seccion){
- ["login","menu","sala"].forEach(id =>
-  $(id).classList.toggle("hidden",id !== seccion)
+function mostrar(id){
+ ["login","menu","sala"].forEach(x=>
+  $(x).classList.toggle("hidden",x!==id)
  );
 }
 
-function codigoNuevo(){
- const letras = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
- let codigo = "";
- for(let i=0;i<6;i++){
-  codigo += letras[Math.floor(Math.random()*letras.length)];
- }
- return codigo;
+function nuevoCodigo(){
+ const letras="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+ let c="";
+ for(let i=0;i<6;i++)
+  c+=letras[Math.floor(Math.random()*letras.length)];
+ return c;
 }
 
-$("register").onclick = async () => {
+$("register").onclick=async()=>{
  try{
-  const email = $("email").value.trim();
-  const password = $("password").value;
-  if(!email || password.length < 6){
-   mensaje("Escribe tu correo y una contraseña de al menos 6 caracteres.");
+  const email=$("email").value.trim();
+  const password=$("password").value;
+  if(!email||password.length<6){
+   mensaje("Escribe un correo y una contraseña de mínimo 6 caracteres.");
    return;
   }
   await createUserWithEmailAndPassword(auth,email,password);
   mensaje("¡Cuenta creada!");
- }catch(e){mensaje("No se pudo crear la cuenta: "+e.message);}
+ }catch(e){mensaje("Error al crear cuenta: "+e.message);}
 };
 
-$("signin").onclick = async () => {
+$("signin").onclick=async()=>{
  try{
   await signInWithEmailAndPassword(
    auth,$("email").value.trim(),$("password").value
@@ -146,124 +177,257 @@ $("signin").onclick = async () => {
  }catch(e){mensaje("No se pudo iniciar sesión. Revisa tus datos.");}
 };
 
-onAuthStateChanged(auth, user => {
- usuario = user;
+onAuthStateChanged(auth,user=>{
+ usuario=user;
  if(user){
-  $("bienvenida").textContent = "Sesión iniciada: "+user.email;
+  $("bienvenida").textContent="Sesión iniciada correctamente.";
   mostrar("menu");
  }else{
-  if(detenerEscucha) detenerEscucha();
-  salaActual = null;
+  if(detenerEscucha)detenerEscucha();
+  salaActual=null;
   mostrar("login");
  }
 });
 
-$("crear").onclick = async () => {
+$("crear").onclick=async()=>{
  try{
-  mensaje("Creando vuestra sala...");
-  const codigo = codigoNuevo();
-  const referencia = doc(db,"salas",codigo);
-
-  await setDoc(referencia,{
+  mensaje("Creando aventura...");
+  const codigo=nuevoCodigo();
+  await setDoc(doc(db,"salas",codigo),{
    code:codigo,
    hostUid:usuario.uid,
    guestUid:null,
    status:"waiting",
+   game:{level:0,answers:{},completed:false},
    createdAt:serverTimestamp()
   });
-
   abrirSala(codigo);
-  mensaje("¡Sala creada! Comparte el código con tu compañero.");
- }catch(e){mensaje("No se pudo crear la sala: "+e.message);}
+ }catch(e){mensaje("Error al crear sala: "+e.message);}
 };
 
-$("unirse").onclick = async () => {
+$("unirse").onclick=async()=>{
  try{
-  const codigo = $("codigo").value.trim().toUpperCase();
-  if(codigo.length !== 6){
-   mensaje("Escribe un código válido de 6 caracteres.");
+  const codigo=$("codigo").value.trim().toUpperCase();
+  if(codigo.length!==6){
+   mensaje("Escribe un código de 6 caracteres.");
    return;
   }
 
-  const referencia = doc(db,"salas",codigo);
-  const resultado = await getDoc(referencia);
+  const ref=doc(db,"salas",codigo);
+  const snap=await getDoc(ref);
 
-  if(!resultado.exists()){
+  if(!snap.exists()){
    mensaje("No encontramos esa sala.");
    return;
   }
 
-  const datos = resultado.data();
+  const datos=snap.data();
 
-  if(datos.hostUid === usuario.uid){
-   mensaje("Tú creaste esta sala. Comparte el código con el otro jugador.");
+  if(datos.hostUid===usuario.uid){
+   mensaje("Tú creaste esta sala.");
    return;
   }
 
-  if(datos.guestUid && datos.guestUid !== usuario.uid){
-   mensaje("Esta sala ya tiene dos jugadores.");
+  if(datos.guestUid&&datos.guestUid!==usuario.uid){
+   mensaje("La sala ya está ocupada.");
    return;
   }
 
-  if(datos.status !== "waiting" && datos.guestUid !== usuario.uid){
+  if(datos.status!=="waiting"&&datos.guestUid!==usuario.uid){
    mensaje("Esta sala ya no está disponible.");
    return;
   }
 
   if(!datos.guestUid){
-   await updateDoc(referencia,{
+   await updateDoc(ref,{
     guestUid:usuario.uid,
     status:"ready"
    });
   }
 
   abrirSala(codigo);
-  mensaje("¡Te uniste a la aventura!");
- }catch(e){mensaje("No se pudo entrar: "+e.message);}
+ }catch(e){mensaje("Error al entrar: "+e.message);}
 };
 
 function abrirSala(codigo){
- if(detenerEscucha) detenerEscucha();
+ if(detenerEscucha)detenerEscucha();
 
- salaActual = codigo;
- $("mostrarCodigo").textContent = codigo;
+ salaActual=codigo;
+ $("mostrarCodigo").textContent=codigo;
  mostrar("sala");
 
- detenerEscucha = onSnapshot(
+ detenerEscucha=onSnapshot(
   doc(db,"salas",codigo),
-  resultado => {
-   if(!resultado.exists()){
+  snap=>{
+   if(!snap.exists()){
     mensaje("La sala ya no existe.");
     return;
    }
-
-   const datos = resultado.data();
-   if(datos.guestUid){
-    $("estado").textContent = "¡Los dos están conectados! 🖤";
-    $("jugadores").textContent = "La aventura está lista para comenzar.";
-   }else{
-    $("estado").textContent = "Esperando al segundo jugador...";
-    $("jugadores").textContent = "Comparte el código para que pueda entrar.";
-   }
+   datosSala=snap.data();
+   dibujarJuego();
   },
-  error => mensaje("Error de conexión: "+error.message)
+  e=>mensaje("Error de conexión: "+e.message)
  );
 }
 
-$("volver").onclick = () => {
- if(detenerEscucha) detenerEscucha();
- detenerEscucha = null;
- salaActual = null;
+function dibujarJuego(){
+ if(!datosSala)return;
+
+ if(!datosSala.guestUid){
+  $("estado").textContent="Esperando a Bladi...";
+  $("gameContent").textContent=
+   "Comparte el código para que el segundo jugador pueda entrar.";
+  return;
+ }
+
+ $("estado").textContent="¡Bry y Bladi están conectados! 🖤";
+
+ const game=datosSala.game||{
+  level:0,answers:{},completed:false
+ };
+
+ const contenido=$("gameContent");
+ contenido.innerHTML="";
+
+ if(game.completed||game.level>=misiones.length){
+  const final=document.createElement("div");
+  final.className="mission";
+  final.innerHTML="<h2>¡Lo lograron! 🌌</h2><p>Han completado juntos los tres niveles de su pequeño universo.</p><div class='heart'>🖤</div><p>Gracias por jugar esta aventura.</p>";
+  contenido.appendChild(final);
+  return;
+ }
+
+ const m=misiones[game.level];
+ const respuestas=game.answers||{};
+ const host=datosSala.hostUid;
+ const guest=datosSala.guestUid;
+ const miRespuesta=respuestas[usuario.uid];
+
+ const caja=document.createElement("div");
+ caja.className="mission";
+
+ const titulo=document.createElement("h2");
+ titulo.textContent=m.titulo;
+ caja.appendChild(titulo);
+
+ const historia=document.createElement("p");
+ historia.textContent=m.historia;
+ caja.appendChild(historia);
+
+ const pregunta=document.createElement("p");
+ pregunta.textContent=m.pregunta;
+ caja.appendChild(pregunta);
+
+ const estado=document.createElement("p");
+ estado.className="small";
+ estado.textContent=miRespuesta?
+  "Tu respuesta ya fue enviada. 🖤":
+  "Escribe tu respuesta para completar la misión.";
+ caja.appendChild(estado);
+
+ if(!miRespuesta){
+  const campo=document.createElement("input");
+  campo.id="respuesta";
+  campo.placeholder="Escribe tu respuesta...";
+  caja.appendChild(campo);
+
+  const enviar=document.createElement("button");
+  enviar.textContent="Enviar mi respuesta";
+  enviar.onclick=()=>enviarRespuesta();
+  caja.appendChild(enviar);
+ }else{
+  const tuRespuesta=document.createElement("div");
+  tuRespuesta.className="answer";
+  tuRespuesta.textContent="Tu respuesta: "+miRespuesta;
+  caja.appendChild(tuRespuesta);
+ }
+
+ function mostrarRespuesta(nombre,uid){
+  const div=document.createElement("div");
+  div.className="answer";
+  div.textContent=respuestas[uid]?
+   nombre+": "+respuestas[uid]:
+   nombre+": esperando respuesta...";
+  caja.appendChild(div);
+ }
+
+ mostrarRespuesta("Bry",host);
+ mostrarRespuesta("Bladi",guest);
+
+ const ambosRespondieron=Boolean(respuestas[host]&&respuestas[guest]);
+
+ const avanzar=document.createElement("button");
+ avanzar.textContent=game.level===2?
+  "Completar aventura":
+  "Continuar al siguiente nivel";
+ avanzar.disabled=!ambosRespondieron;
+ avanzar.onclick=()=>avanzarNivel(game.level);
+ caja.appendChild(avanzar);
+
+ const ayuda=document.createElement("p");
+ ayuda.className="small";
+ ayuda.textContent=ambosRespondieron?
+  "¡Los dos respondieron! Ya pueden continuar.":
+  "Los dos deben responder para desbloquear el siguiente nivel.";
+ caja.appendChild(ayuda);
+
+ contenido.appendChild(caja);
+}
+
+async function enviarRespuesta(){
+ const campo=$("respuesta");
+ const respuesta=campo?.value.trim();
+
+ if(!respuesta){
+  mensaje("Escribe tu respuesta primero.");
+  return;
+ }
+
+ try{
+  const ref=doc(db,"salas",salaActual);
+  await updateDoc(ref,{
+   [`game.answers.${usuario.uid}`]:respuesta,
+   updatedAt:serverTimestamp()
+  });
+  mensaje("¡Respuesta enviada!");
+ }catch(e){mensaje("No se pudo enviar: "+e.message);}
+}
+
+async function avanzarNivel(nivelActual){
+ try{
+  if(!datosSala)return;
+  const respuestas=datosSala.game?.answers||{};
+  if(!respuestas[datosSala.hostUid]||
+     !respuestas[datosSala.guestUid]){
+   mensaje("Ambos deben responder primero.");
+   return;
+  }
+
+  const siguiente=nivelActual+1;
+  await updateDoc(doc(db,"salas",salaActual),{
+   "game.level":siguiente,
+   "game.answers":{},
+   "game.completed":siguiente>=misiones.length,
+   updatedAt:serverTimestamp()
+  });
+  mensaje("¡Misión completada!");
+ }catch(e){mensaje("No se pudo avanzar: "+e.message);}
+}
+
+$("volver").onclick=()=>{
+ if(detenerEscucha)detenerEscucha();
+ detenerEscucha=null;
+ datosSala=null;
+ salaActual=null;
  mostrar("menu");
  mensaje("");
 };
 
-$("salir").onclick = async () => {
+$("salir").onclick=async()=>{
  try{
-  if(detenerEscucha) detenerEscucha();
-  detenerEscucha = null;
+  if(detenerEscucha)detenerEscucha();
+  detenerEscucha=null;
   await signOut(auth);
-  mensaje("Sesión cerrada.");
  }catch(e){mensaje("No se pudo cerrar sesión.");}
 };
 </script>
